@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>org.testng.eclipse</groupId>
     <artifactId>org.testng.eclipse.parent</artifactId>
-    <version>7.12.0-SNAPSHOT</version>
+    <version>7.13.0</version>
     <packaging>pom</packaging>
 
     <properties>
@@ -158,7 +158,7 @@
         <repository>
             <id>testng-p2-repo</id>
             <layout>p2</layout>
-            <url>https://testng.org/testng-p2-update-site/7.12.0/</url>
+            <url>https://testng.org/testng-p2-update-site/7.13.0/</url>
         </repository>
         <repository>
             <snapshots />

@@ -27,7 +27,9 @@ import org.testng.eclipse.TestNGPlugin;
 public class BuildPathSupport {
 
   private static final PluginDescription TESTNG_PLUGIN_DESC = new PluginDescription("org.testng", new VersionRange("[6.0, 8.0)"), null, null, "org.testng.source", null);
-  private static final PluginDescription JCOMMANDER_PLUGIN_DESC = new PluginDescription("com.beust.jcommander", new VersionRange("[1.5, 2.0)"), null, null, "com.beust.jcommander.source", null);
+  private static final PluginDescription JCOMMANDER_PLUGIN_DESC = new PluginDescription("com.beust.jcommander", new VersionRange("[1.5, 3.0)"), null, null, "com.beust.jcommander.source", null);
+  private static final PluginDescription ASSERTJ_PLUGIN_DESC = new PluginDescription("assertj-core", new VersionRange("[3.0, 4.0)"), null, null, "assertj-core.source", null);
+  private static final PluginDescription BYTE_BUDDY_PLUGIN_DESC = new PluginDescription("net.bytebuddy.byte-buddy", new VersionRange("[1.0, 2.0)"), null, null, "net.bytebuddy.byte-buddy.source", null);
   private static final PluginDescription SLF4J_PLUGIN_DESC = new PluginDescription("slf4j.api", new VersionRange("[1.7.0, 3.0.0)"), null, null, "org.slf4j.api.source", null);
   private static final PluginDescription JQUERY_PLUGIN_DESC = new PluginDescription("org.webjars.jquery", new VersionRange("[3.5.1, 4.0)"), null, null, "org.webjars.jquery.source", null);
   private static final PluginDescription BSH_PLUGIN_DESC = new PluginDescription("org.apache-extras.beanshell.bsh", new VersionRange("[2.0, 2.1)"), null, null, "org.apache-extras.beanshell.bsh.source", null);
@@ -68,7 +70,18 @@ public class BuildPathSupport {
       List<IClasspathEntry> result = new ArrayList<IClasspathEntry>();
 
       result.add(TESTNG_PLUGIN_DESC.getLibraryEntry());
-      result.add(JCOMMANDER_PLUGIN_DESC.getLibraryEntry());
+      IClasspathEntry jcommanderCpEnt = JCOMMANDER_PLUGIN_DESC.getLibraryEntry();
+      if (jcommanderCpEnt != null) {
+        result.add(jcommanderCpEnt);
+      }
+      IClasspathEntry assertjCpEnt = ASSERTJ_PLUGIN_DESC.getLibraryEntry();
+      if (assertjCpEnt != null) {
+        result.add(assertjCpEnt);
+      }
+      IClasspathEntry byteBuddyCpEnt = BYTE_BUDDY_PLUGIN_DESC.getLibraryEntry();
+      if (byteBuddyCpEnt != null) {
+        result.add(byteBuddyCpEnt);
+      }
       result.add(SLF4J_PLUGIN_DESC.getLibraryEntry());
       IClasspathEntry bshCpEnt = BSH_PLUGIN_DESC.getLibraryEntry();
       if (bshCpEnt != null) {
