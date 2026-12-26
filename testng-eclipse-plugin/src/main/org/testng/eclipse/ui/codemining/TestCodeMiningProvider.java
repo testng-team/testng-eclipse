@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
@@ -67,6 +68,9 @@ public class TestCodeMiningProvider extends AbstractCodeMiningProvider {
       processElements(elements, minings, monitor, document);
   
       return minings;
+    } catch (CancellationException e) {
+      // JFace's monitor.isCanceled() throws this; not an error
+      return Collections.emptyList();
     } catch (Exception e) {
       TestNGPlugin.log(e);
       return Collections.emptyList();
