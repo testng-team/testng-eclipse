@@ -1,7 +1,12 @@
 package org.testng.eclipse.ui;
 
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.testng.ITestResult;
@@ -17,6 +22,10 @@ public class RunInfo {
   public static final int RESULT_TYPE = 3;
   private static final Pattern NEWLINES= Pattern.compile("\n");
   private static final Pattern CARRAGERETURN= Pattern.compile("\r");
+  // Types TestNG injects into @Test methods
+  private static final Set<String> INJECTED_TYPES= new HashSet<>(Arrays.asList(
+      "org.testng.ITestContext", "org.testng.ITestResult",
+      "org.testng.xml.XmlTest", "java.lang.reflect.Method"));
   
   private String m_id;
   private String m_idWithDesc;
@@ -246,7 +255,17 @@ public class RunInfo {
   public String getParametersDisplay() {
     if(null == m_parameters || m_parameters.length == 0) return "";
 
-    return toString(m_parameters, m_parameterTypes);
+    List<String> params= new ArrayList<>();
+    List<String> types= new ArrayList<>();
+    for(int i= 0; i < m_parameters.length; i++) {
+      if(!INJECTED_TYPES.contains(m_parameterTypes[i])) {
+        params.add(m_parameters[i]);
+        types.add(m_parameterTypes[i]);
+      }
+    }
+    if(params.isEmpty()) return "";
+
+    return toString(params.toArray(new String[0]), types.toArray(new String[0]));
   }
 
   /**
@@ -335,7 +354,9 @@ public class RunInfo {
   }
 
   public String getMethodId() {
-    return getTestId() + "." + getMethodDisplay();
+    // keep injected values: identity, not display
+    return getTestId() + "." + m_className + m_methodName
+        + toString(m_parameters, m_parameterTypes) + getInvocationCountDisplay();
   }
 
   public String getClassId() {

@@ -16,9 +16,8 @@ public class TestMethodParametersTreeItem extends BaseTestMethodTreeItem {
 
   protected String getLabel() {
     String result = getRunInfo().getParametersDisplay();
-    result = result.replace("(", "");
-    result = result.replace(")", "");
-    return result;
+    // strip only the outer pair; values may contain parentheses
+    return result.substring(1, result.length() - 1);
   }
 
 }
