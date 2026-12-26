@@ -145,7 +145,7 @@ public class LaunchUtil {
     try {
       String jargs = null;
       if (prevConfig != null) {
-        jargs = ConfigurationHelper.getJvmArgs(prevConfig);
+        jargs = ConfigurationHelper.getJvmArgsWithoutPreferences(prevConfig);
       }
       if (jargs != null) ConfigurationHelper.setJvmArgs(configWC, jargs);
       if (failureDescriptions != null && !failureDescriptions.isEmpty()) {
