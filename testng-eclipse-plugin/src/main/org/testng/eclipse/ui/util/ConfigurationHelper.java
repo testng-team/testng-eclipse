@@ -14,6 +14,8 @@ import java.util.Map.Entry;
 
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
@@ -33,11 +35,13 @@ import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.JavaModelException;
 import org.eclipse.jdt.launching.IJavaLaunchConfigurationConstants;
+import org.eclipse.jdt.launching.IRuntimeClasspathEntry;
 import org.eclipse.jdt.launching.JavaRuntime;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.testng.eclipse.TestNGPlugin;
 import org.testng.eclipse.TestNGPluginConstants;
 import org.testng.eclipse.launch.ITestNGLaunchConfigurationProvider;
+import org.testng.eclipse.launch.TestFinder;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.LaunchType;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.Protocols;
@@ -332,6 +336,23 @@ public class ConfigurationHelper {
     return result;
   }
 
+  /**
+   * Maps the configuration to its project, so Eclipse can filter it out when
+   * the project is closed or deleted.
+   */
+  public static void mapProject(ILaunchConfigurationWorkingCopy config, String projectName) {
+    IWorkspace workspace = ResourcesPlugin.getWorkspace();
+    IResource[] resources = null;
+    // getProject() throws on some names the user can type in the dialog
+    if (workspace.validateName(projectName, IResource.PROJECT).isOK()) {
+      IProject project = workspace.getRoot().getProject(projectName);
+      if (project.exists()) {
+        resources = new IResource[] { project };
+      }
+    }
+    config.setMappedResources(resources);
+  }
+
   public static ILaunchConfigurationWorkingCopy createBasicConfiguration(final ILaunchManager launchManager,
                                                                          final IProject project,
                                                                          final String confName) {
@@ -360,11 +381,54 @@ public class ConfigurationHelper {
 
     config.setAttribute(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME,
                         projectName);
+    mapProject(config, projectName);
     config.setAttribute(IJavaLaunchConfigurationConstants.ATTR_MAIN_TYPE_NAME,
                         RemoteTestNG.class.getName());
     config.setAttribute(TestNGLaunchConfigurationConstants.TYPE, LaunchType.CLASS.ordinal());
     config.setAttribute(TestNGLaunchConfigurationConstants.LOG_LEVEL, 
         String.valueOf(TestNGLaunchConfigurationConstants.DEFAULT_LOG_LEVEL));
+  }
+
+  /**
+   * @return the loadable test classes of the project and the projects it requires
+   */
+  private static List<String> findTestClasses(IJavaProject ijp,
+      ILaunchConfiguration configuration) throws CoreException {
+    Set<IType> types = new HashSet<>();
+    new TestFinder().findTestsInContainer(ijp, types, null);
+    for (String name : ijp.getRequiredProjectNames()) {
+      IJavaProject required = JDTUtil.getJavaProject(name);
+      if (required.exists()) { // false if closed or missing
+        new TestFinder().findTestsInContainer(required, types, null);
+      }
+    }
+
+    // TestNG aborts on a class the launch classpath lacks, e.g. a dependency's tests
+    Set<String> classpath = new HashSet<>();
+    for (IRuntimeClasspathEntry entry : JavaRuntime.resolveRuntimeClasspath(
+        JavaRuntime.computeUnresolvedRuntimeClasspath(configuration), configuration)) {
+      classpath.add(entry.getLocation());
+    }
+
+    List<String> result = new ArrayList<>();
+    for (IType type : types) {
+      if (classpath.contains(getOutputDirectory(type))) {
+        result.add(type.getFullyQualifiedName());
+      }
+    }
+    Collections.sort(result);
+    return result;
+  }
+
+  private static String getOutputDirectory(IType type) throws JavaModelException {
+    IPackageFragmentRoot root =
+        (IPackageFragmentRoot) type.getAncestor(IJavaElement.PACKAGE_FRAGMENT_ROOT);
+    IPath output = root.getRawClasspathEntry().getOutputLocation();
+    if (output == null) {
+      output = type.getJavaProject().getOutputLocation();
+    }
+    IResource folder = ResourcesPlugin.getWorkspace().getRoot().findMember(output);
+    return folder == null ? null : folder.getLocation().toOSString();
   }
 
   /**
@@ -393,7 +457,12 @@ public class ConfigurationHelper {
     if (type == LaunchType.GROUP) {
       groups = getGroups(configuration);
       testClasses = getGroupClasses(configuration);
-      packages= getListAttribute(configuration, TestNGLaunchConfigurationConstants.PACKAGE_TEST_LIST);
+      // No packages: any saved ones are left over from the Package field.
+      // Hand-typed groups record no classes: search them all and let TestNG filter
+      if (groups != null && !groups.isEmpty()
+          && (testClasses == null || testClasses.isEmpty())) {
+        testClasses = findTestClasses(ijp, configuration);
+      }
     }
     else if (type == LaunchType.CLASS) {
       testClasses = getClasses(configuration);
@@ -742,6 +811,7 @@ public class ConfigurationHelper {
         launchInfo.m_launchType.ordinal());
     configuration.setAttribute(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME,
                                launchInfo.m_projectName);
+    mapProject(configuration, launchInfo.m_projectName);
     configuration.setAttribute(IJavaLaunchConfigurationConstants.ATTR_MAIN_TYPE_NAME,
                                RemoteTestNG.class.getName());
     configuration.setAttribute(TestNGLaunchConfigurationConstants.CLASS_TEST_LIST,

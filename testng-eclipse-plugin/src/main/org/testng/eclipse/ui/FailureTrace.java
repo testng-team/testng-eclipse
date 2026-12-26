@@ -24,6 +24,8 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.events.DisposeEvent;
 import org.eclipse.swt.events.DisposeListener;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Composite;
@@ -94,10 +96,19 @@ class FailureTrace implements IMenuListener {
 
     initMenu();
 
+    fTable.addKeyListener(new KeyAdapter() {
+      @Override
+      public void keyPressed(KeyEvent e) {
+        if (e.stateMask == SWT.MOD1 && e.keyCode == 'c' && fInputTrace != null) {
+          new TraceCopyAction(FailureTrace.this, fClipboard).run();
+        }
+      }
+    });
+
     parent.addDisposeListener(new DisposeListener() {
       public void widgetDisposed(DisposeEvent e) {
          disposeIcons();
-         if(null != fClipboard && fClipboard.isDisposed()) {
+         if(null != fClipboard && !fClipboard.isDisposed()) {
            fClipboard.dispose();
          }
       }

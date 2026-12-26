@@ -1,6 +1,8 @@
 package org.testng.eclipse.ui;
 
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -246,7 +248,35 @@ public class RunInfo {
   public String getParametersDisplay() {
     if(null == m_parameters || m_parameters.length == 0) return "";
 
-    return toString(m_parameters, m_parameterTypes);
+    List<String> params= new ArrayList<>();
+    List<String> types= new ArrayList<>();
+    for(int i= 0; i < m_parameters.length; i++) {
+      if(!isInjected(m_parameters[i], m_parameterTypes[i])) {
+        params.add(m_parameters[i]);
+        types.add(m_parameterTypes[i]);
+      }
+    }
+    if(params.isEmpty()) return "";
+
+    return toString(params.toArray(new String[0]), types.toArray(new String[0]));
+  }
+
+  // When in doubt, show: a data provider can supply these types with @NoInjection.
+  // XmlTest stays, as an injected one looks like a supplied one.
+  private boolean isInjected(String value, String type) {
+    switch(type) {
+    case "org.testng.ITestContext":
+      return true;
+    case "org.testng.ITestResult":
+      // data-driven tests get null
+      return "null".equals(value);
+    case "java.lang.reflect.Method":
+      // the current test, possibly declared in a superclass
+      int name= value.indexOf("." + m_methodName + "(");
+      return name >= 0 && value.indexOf(type, name) >= 0;
+    default:
+      return false;
+    }
   }
 
   /**
@@ -297,7 +327,9 @@ public class RunInfo {
   public String getStatusName() {
     return m_status == ITestResult.FAILURE ? "failure"
         : (m_status == ITestResult.SUCCESS ? "success"
-            : (m_status == ITestResult.SKIP ? "skipped" : "unknown"));
+            : (m_status == ITestResult.SKIP ? "skipped"
+                : (m_status == ITestResult.SUCCESS_PERCENTAGE_FAILURE
+                    ? "failure-within-success-percentage" : "unknown")));
   }
 
   public String getStackTrace() {
@@ -335,7 +367,9 @@ public class RunInfo {
   }
 
   public String getMethodId() {
-    return getTestId() + "." + getMethodDisplay();
+    // keep injected values: identity, not display
+    return getTestId() + "." + m_className + m_methodName
+        + toString(m_parameters, m_parameterTypes) + getInvocationCountDisplay();
   }
 
   public String getClassId() {
