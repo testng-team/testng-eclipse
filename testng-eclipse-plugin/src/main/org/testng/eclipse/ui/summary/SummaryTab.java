@@ -406,20 +406,23 @@ public class SummaryTab extends TestRunTab  {
 
   @Override
   public void updateTestResult(List<RunInfo> results) {
-    if (results.size() > 0) {
-      aboutToStart(); // do a reset
-      for (RunInfo ri : results) {
-        updateTestResult(ri, false /* unused param in this tab */);
-      }
+    // not aboutToStart(): the excluded methods must survive the suite finish
+    resetTests();
+    for (RunInfo ri : results) {
+      updateTestResult(ri, false /* unused param in this tab */);
     }
   }
   
   @Override
   public void aboutToStart() {
+    resetTests();
+    m_excludedMethodViewer.getTable().clearAll();
+  }
+
+  private void resetTests() {
     m_tests.clear();
     m_testResults.clear();
     m_testViewer.refresh();
-    m_excludedMethodViewer.getTable().clearAll();
   }
 
   @Override

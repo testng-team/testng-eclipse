@@ -2,12 +2,11 @@ package org.testng.eclipse.ui;
 
 import static org.testng.eclipse.ui.Images.IMG_TEST_HIERARCHY;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.eclipse.debug.core.ILaunchManager;
@@ -26,6 +25,8 @@ import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.DisposeEvent;
 import org.eclipse.swt.events.DisposeListener;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.MouseAdapter;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.SelectionEvent;
@@ -86,7 +87,8 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
   // Keeping track of what's in the tree
   //
   private Map<String, ITreeItem> m_treeItemMap = new HashMap<>();
-  private Set<RunInfo> m_runInfos = new HashSet<>();
+  // a list keeps repeated invocations, which are equal to each other
+  private List<RunInfo> m_runInfos = new ArrayList<>();
   private String m_searchFilter = "";
   private Map<String, ITreeItem> m_suites = new HashMap<>();
   private Map<String, ITreeItem> m_tests = new HashMap<>();
@@ -169,7 +171,15 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
 
     m_parentComposite = result;
 
-    fClipboard= new Clipboard(parent.getDisplay());
+    // views share this tab, so each tree disposes its own clipboard, not the field
+    final Clipboard clipboard = new Clipboard(parent.getDisplay());
+    fClipboard = clipboard;
+    m_tree.addDisposeListener(new DisposeListener() {
+      @Override
+      public void widgetDisposed(DisposeEvent e) {
+        clipboard.dispose();
+      }
+    });
 
     return result;
   }
@@ -204,6 +214,15 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       @Override
       public void mouseDoubleClick(MouseEvent e) {
         handleDoubleClick(e);
+      }
+    });
+
+    m_tree.addKeyListener(new KeyAdapter() {
+      @Override
+      public void keyPressed(KeyEvent e) {
+        if (e.stateMask == SWT.MOD1 && e.keyCode == 'c' && m_tree.getSelectionCount() > 0) {
+          new CopyAction(m_tree.getSelection()[0]).run();
+        }
       }
     });
   }
@@ -273,6 +292,9 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       manager.add(new Separator());
       manager.add(new ExpandAllAction());
     }
+    if (m_tree.getItemCount() > 0) {
+      manager.add(new CopyAllAction());
+    }
   }
 
   /**
@@ -284,6 +306,10 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
   @Override
   public void updateTestResult(RunInfo runInfo, boolean expand) {
     m_runInfos.add(runInfo);
+    showTestResult(runInfo, expand);
+  }
+
+  private void showTestResult(RunInfo runInfo, boolean expand) {
     if (acceptTestResult(runInfo) && matchesSearchFilter(runInfo)) {
       ITreeItem suite = m_suites.get(runInfo.getSuiteName());
       if (suite == null) {
@@ -339,11 +365,16 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
 
   @Override
   public void updateTestResult(List<RunInfo> results) {
-    if (results.size() > 0) {
-      reset();
-      for (RunInfo ri : results) {
-        updateTestResult(ri, false /* don't expand, we'll do that at the end */);
-      }
+    // replace the previous run's results, even with none
+    reset();
+    m_runInfos.clear();
+    // keep all results first: showing one throws on an invalid search regex
+    m_runInfos.addAll(results);
+    if (results.isEmpty()) {
+      m_failureTraceComponent.showFailure(null);
+    }
+    for (RunInfo ri : results) {
+      showTestResult(ri, false /* don't expand, we'll do that at the end */);
     }
     postExpandAll();
   }
@@ -364,9 +395,7 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
     reset();
     m_treeItemMap.clear();
     for (final RunInfo runInfo : m_runInfos) {
-      if (matchesSearchFilter(runInfo)) {
-        updateTestResult(runInfo, true /* expand */);
-      }
+      showTestResult(runInfo, true /* expand */);
     }
 
   }
@@ -417,6 +446,42 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       fClipboard.setContents(
           new String[]{ treeItem.getText() }, 
           new Transfer[]{ TextTransfer.getInstance() });
+    }
+  }
+
+  /**
+   * Copy the status, class and method of every result in the tree.
+   */
+  private class CopyAllAction extends Action {
+    public CopyAllAction() {
+      setText(ResourceUtil.getString("CopyAllAction.text")); //$NON-NLS-1$
+    }
+
+    @Override
+    public void run() {
+      StringBuilder text = new StringBuilder();
+      appendResults(m_tree.getItems(), text);
+      // the clipboard rejects an empty string
+      if (text.length() == 0) {
+        return;
+      }
+      fClipboard.setContents(
+          new String[]{ text.toString() },
+          new Transfer[]{ TextTransfer.getInstance() });
+    }
+  }
+
+  private void appendResults(TreeItem[] items, StringBuilder text) {
+    for (TreeItem item : items) {
+      ITreeItem node = BaseTreeItem.getTreeItem(item);
+      if (node instanceof TestMethodTreeItem) {
+        RunInfo ri = node.getRunInfo();
+        String line = ri.getStatusName() + ' ' + ri.getClassName() + '.' + ri.getMethodName()
+            + ri.getParametersDisplay() + ri.getInvocationCountDisplay();
+        text.append(line.replaceAll("[\\r\\n]+", " ")).append(System.lineSeparator());
+      } else {
+        appendResults(item.getItems(), text);
+      }
     }
   }
 
