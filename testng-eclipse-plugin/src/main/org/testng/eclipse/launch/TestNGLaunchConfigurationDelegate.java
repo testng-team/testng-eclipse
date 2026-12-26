@@ -49,7 +49,7 @@ import org.testng.xml.LaunchSuite;
 public class TestNGLaunchConfigurationDelegate
     extends AbstractJavaLaunchConfigurationDelegate {
 
-  private static final Version mimJvmVer = new Version("1.7.0"); //$NON-NLS-1$
+  private static final Version mimJvmVer = new Version("11"); //$NON-NLS-1$
   private static final Pattern JAVA_VERSION =
       Pattern.compile("(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?"); //$NON-NLS-1$
 
