@@ -244,7 +244,8 @@ public class TestNGLaunchConfigurationDelegate
     switch (protocol) {
     case STRING:
       p("Using the string protocol");
-      argv.add(RemoteArgs.PORT);
+      // TestNG string protocol reads -port (removed from CommandLineArgs in 7.10).
+      argv.add("-port");
       break;
     case OBJECT:
       p("Using the object serialization protocol");
