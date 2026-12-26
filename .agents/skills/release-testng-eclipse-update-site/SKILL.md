@@ -109,27 +109,30 @@ Commit message history: `release 7.11.0.202503091801`, `release 7.12.0.202611210
 
 ## 5. Verify the published downloads
 
-Download every published file in full and compare it with `SITE`. A header check (`curl -I`) is not enough: a scanning proxy (Zscaler) answered `HEAD` with 200 while `GET` returned a 403 "being analyzed" page, which Eclipse reports as `Artifact not found`. Downloading also starts the scan before users install.
+Download every published file, composite XMLs included, and compare it with `SITE`. A header check (`curl -I`) is not enough: a scanning proxy (Zscaler) answered `HEAD` with 200 while `GET` returned a 403 "being analyzed" page, which Eclipse reports as `Artifact not found`. Downloading also starts the scan before users install.
+
+Run the block in the background: it can take more than 15 minutes.
 
 ```bash
-cd SITE
+cd SITE || exit 1
 BASE=https://testng.org/testng-eclipse-update-site
 PENDING=$(mktemp) STILL=$(mktemp)
-git ls-files updatesites/<QUAL> zipped/<QUAL> > "$PENDING"
+git ls-files updatesites/<QUAL> zipped/<QUAL> <VERSION> compositeArtifacts.xml compositeContent.xml > "$PENDING"
+grep -q '^updatesites/' "$PENDING" || { echo "no release files: check <QUAL>"; exit 1; }
 for round in $(seq 10); do
   while read -r f; do
-    curl -fsS "$BASE/$f" 2>/dev/null | cmp -s - "$f" || echo "$f"
+    curl -fsS --connect-timeout 30 --max-time 300 "$BASE/$f" 2>/dev/null | cmp -s - "$f" || echo "$f"
   done < "$PENDING" > "$STILL"
   cp "$STILL" "$PENDING"
   [ -s "$PENDING" ] || break
   sleep 90
 done
-cat "$PENDING"   # must print nothing
-curl -fsS "$BASE/<VERSION>/compositeContent.xml" | grep <QUAL>
+cat "$PENDING"
+echo "unverified: $(($(wc -l < "$PENDING")))"
 ```
 
-The loop waits up to 15 minutes, which covers the GitHub Pages deployment and the scan. If files are still listed, look at one with `curl -s "$BASE/<file>" | head -50` and report it; do not call the release done.
+The release passes only if the last line is `unverified: 0`. The retries cover the GitHub Pages deployment, cached composites and the scan. Otherwise, look at a listed file with `curl -sS -D - "https://testng.org/testng-eclipse-update-site/<file>" | head -50` and report it; do not call the release done.
 
 ## 6. Report
 
-State: version and `QUAL`, the commit hash, the result of step 5, that the URL `https://testng.org/testng-eclipse-update-site/<VERSION>` may take a few minutes to serve, and whether the `SRC` version-bump changes are still uncommitted (commit them as `release <VERSION>` if the user asks). Optionally offer to tag `SRC` (`git tag -a <VERSION> -m "release <VERSION>"`; the old `new-release` script did this) and to update the update-site table in `SRC/README.md`; do neither without being asked.
+State: version and `QUAL`, the commit hash, the result of step 5, the URL `https://testng.org/testng-eclipse-update-site/<VERSION>`, and whether the `SRC` version-bump changes are still uncommitted (commit them as `release <VERSION>` if the user asks). Optionally offer to tag `SRC` (`git tag -a <VERSION> -m "release <VERSION>"`; the old `new-release` script did this) and to update the update-site table in `SRC/README.md`; do neither without being asked.
