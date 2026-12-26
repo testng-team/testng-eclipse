@@ -212,8 +212,16 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
    *          the Maven POM model
    * @return {@code null} if not found
    */
-  @SuppressWarnings("restriction")
   private Xpp3Dom findPluginConfiguration(Model model, List<Profile> activeProfiles, Resolver resolver)
+      throws CoreException {
+    Xpp3Dom pluginConf = searchModel(model, activeProfiles, resolver);
+    // skipTests often just speeds up CLI builds, so a skipped configuration beats none
+    return pluginConf != null ? pluginConf : searchModel(model, activeProfiles, null);
+  }
+
+  /** @param resolver {@code null} to accept skipped configurations */
+  @SuppressWarnings("restriction")
+  private Xpp3Dom searchModel(Model model, List<Profile> activeProfiles, Resolver resolver)
       throws CoreException {
     Xpp3Dom pluginConf = null;
 
@@ -267,7 +275,7 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
         if ("maven-surefire-plugin".equals(plugin.getArtifactId())
             || "maven-failsafe-plugin".equals(plugin.getArtifactId())) {
           Object mvnPlugConf = plugin.getConfiguration();
-          if (isTargetConfiguration(mvnPlugConf) && !isSkipped(mvnPlugConf, null, resolver)) {
+          if (isTargetConfiguration(mvnPlugConf) && !isSkipped(plugin, mvnPlugConf, null, resolver)) {
             return (Xpp3Dom) mvnPlugConf;
           } else {
             List<PluginExecution> pexecs = plugin.getExecutions();
@@ -275,7 +283,7 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
               for (PluginExecution pexec : pexecs) {
                 mvnPlugConf = pexec.getConfiguration();
                 if (isTargetConfiguration(mvnPlugConf)
-                    && !isSkipped(mvnPlugConf, plugin.getConfiguration(), resolver)) {
+                    && !isSkipped(plugin, mvnPlugConf, plugin.getConfiguration(), resolver)) {
                   return (Xpp3Dom) mvnPlugConf;
                 }
               }
@@ -325,8 +333,14 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
     return false;
   }
 
-  private boolean isSkipped(Object configuration, Object inherited, Resolver resolver) throws CoreException {
-    for (String name : new String[] { "skip", "skipTests" }) {
+  private boolean isSkipped(Plugin plugin, Object configuration, Object inherited, Resolver resolver)
+      throws CoreException {
+    if (resolver == null) {
+      return false;
+    }
+    boolean failsafe = "maven-failsafe-plugin".equals(plugin.getArtifactId());
+    String[] names = failsafe ? new String[] { "skip", "skipTests", "skipITs" } : new String[] { "skip", "skipTests" };
+    for (String name : names) {
       Xpp3Dom d = ((Xpp3Dom) configuration).getChild(name);
       // the raw POM model does not merge plugin configuration into executions
       if (d == null && inherited instanceof Xpp3Dom) {
