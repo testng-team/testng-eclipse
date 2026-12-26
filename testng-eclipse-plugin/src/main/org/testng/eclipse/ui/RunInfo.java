@@ -297,7 +297,9 @@ public class RunInfo {
   public String getStatusName() {
     return m_status == ITestResult.FAILURE ? "failure"
         : (m_status == ITestResult.SUCCESS ? "success"
-            : (m_status == ITestResult.SKIP ? "skipped" : "unknown"));
+            : (m_status == ITestResult.SKIP ? "skipped"
+                : (m_status == ITestResult.SUCCESS_PERCENTAGE_FAILURE
+                    ? "failure-within-success-percentage" : "unknown")));
   }
 
   public String getStackTrace() {

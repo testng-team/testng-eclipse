@@ -2,12 +2,11 @@ package org.testng.eclipse.ui;
 
 import static org.testng.eclipse.ui.Images.IMG_TEST_HIERARCHY;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.eclipse.debug.core.ILaunchManager;
@@ -88,7 +87,8 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
   // Keeping track of what's in the tree
   //
   private Map<String, ITreeItem> m_treeItemMap = new HashMap<>();
-  private Set<RunInfo> m_runInfos = new HashSet<>();
+  // a list keeps repeated invocations, which are equal to each other
+  private List<RunInfo> m_runInfos = new ArrayList<>();
   private String m_searchFilter = "";
   private Map<String, ITreeItem> m_suites = new HashMap<>();
   private Map<String, ITreeItem> m_tests = new HashMap<>();
@@ -271,7 +271,6 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       RunInfo testInfo = BaseTreeItem.getTreeItem(treeItem).getRunInfo();
 
       manager.add(new CopyAction(treeItem));
-      manager.add(new CopyAllAction());
       manager.add(new OpenTestAction(m_testRunnerPart, testInfo));
       manager.add(new Separator());
       manager.add(new QuickRunAction(m_testRunnerPart.getLaunchedProject(), 
@@ -285,6 +284,9 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       manager.add(new Separator());
       manager.add(new ExpandAllAction());
     }
+    if (m_tree.getItemCount() > 0) {
+      manager.add(new CopyAllAction());
+    }
   }
 
   /**
@@ -296,6 +298,10 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
   @Override
   public void updateTestResult(RunInfo runInfo, boolean expand) {
     m_runInfos.add(runInfo);
+    showTestResult(runInfo, expand);
+  }
+
+  private void showTestResult(RunInfo runInfo, boolean expand) {
     if (acceptTestResult(runInfo) && matchesSearchFilter(runInfo)) {
       ITreeItem suite = m_suites.get(runInfo.getSuiteName());
       if (suite == null) {
@@ -351,11 +357,11 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
 
   @Override
   public void updateTestResult(List<RunInfo> results) {
-    if (results.size() > 0) {
-      reset();
-      for (RunInfo ri : results) {
-        updateTestResult(ri, false /* don't expand, we'll do that at the end */);
-      }
+    // replace the previous run's results, even with none
+    reset();
+    m_runInfos.clear();
+    for (RunInfo ri : results) {
+      updateTestResult(ri, false /* don't expand, we'll do that at the end */);
     }
     postExpandAll();
   }
@@ -376,9 +382,7 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
     reset();
     m_treeItemMap.clear();
     for (final RunInfo runInfo : m_runInfos) {
-      if (matchesSearchFilter(runInfo)) {
-        updateTestResult(runInfo, true /* expand */);
-      }
+      showTestResult(runInfo, true /* expand */);
     }
 
   }
@@ -444,6 +448,10 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
     public void run() {
       StringBuilder text = new StringBuilder();
       appendResults(m_tree.getItems(), text);
+      // the clipboard rejects an empty string
+      if (text.length() == 0) {
+        return;
+      }
       fClipboard.setContents(
           new String[]{ text.toString() },
           new Transfer[]{ TextTransfer.getInstance() });
@@ -455,10 +463,9 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       ITreeItem node = BaseTreeItem.getTreeItem(item);
       if (node instanceof TestMethodTreeItem) {
         RunInfo ri = node.getRunInfo();
-        text.append(ri.getStatusName()).append(' ')
-            .append(ri.getClassName()).append('.').append(ri.getMethodName())
-            .append(ri.getParametersDisplay()).append(ri.getInvocationCountDisplay())
-            .append(System.lineSeparator());
+        String line = ri.getStatusName() + ' ' + ri.getClassName() + '.' + ri.getMethodName()
+            + ri.getParametersDisplay() + ri.getInvocationCountDisplay();
+        text.append(line.replaceAll("[\\r\\n]+", " ")).append(System.lineSeparator());
       } else {
         appendResults(item.getItems(), text);
       }
