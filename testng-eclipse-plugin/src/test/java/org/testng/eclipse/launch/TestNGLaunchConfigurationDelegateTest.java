@@ -39,8 +39,8 @@ public class TestNGLaunchConfigurationDelegateTest {
 
   @Test
   public void parsedVersionsCompareAgainstMinimum() {
-    Version min = new Version(1, 7, 0);
+    Version min = new Version(11, 0, 0);
     Assert.assertTrue(TestNGLaunchConfigurationDelegate.parseJavaVersion("17.0.21.0.3").compareTo(min) > 0);
-    Assert.assertTrue(TestNGLaunchConfigurationDelegate.parseJavaVersion("1.6.0_45").compareTo(min) < 0);
+    Assert.assertTrue(TestNGLaunchConfigurationDelegate.parseJavaVersion("1.8.0_201").compareTo(min) < 0);
   }
 }
