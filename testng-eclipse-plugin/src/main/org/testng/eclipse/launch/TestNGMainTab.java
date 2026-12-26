@@ -256,7 +256,7 @@ public class TestNGMainTab extends AbstractLaunchConfigurationTab implements ILa
               StringUtils.stringToList(m_classSelector.getText().trim()),
               StringUtils.stringToList(m_packageSelector.getText().trim()),
               m_classMethods,
-              m_groupSelector.getValueMap(),
+              m_groupSelector.getGroupMap(),
               m_suiteSelector.getText(),
               m_logLevelCombo.getText(),
               m_verboseBtn.getSelection(),

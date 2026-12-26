@@ -3,15 +3,12 @@ package org.testng.eclipse.launch;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Shell;
-import org.testng.collections.Maps;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.LaunchType;
 import org.testng.eclipse.launch.components.CheckBoxTable;
 import org.testng.eclipse.launch.components.SuiteFileCheckBoxTable;
@@ -54,15 +51,6 @@ public class SuiteSelector2 extends MultiSelector {
   public void initializeFrom(ILaunchConfiguration configuration) {
     List<String> names = ConfigurationHelper.getSuites(configuration);
     setText(StringUtils.listToString(names));
-  }
-
-  @Override
-  protected Map<String, List<String>> onSelect(String[] selectedValues) {
-    Map<String, List<String>> result = Maps.newHashMap();
-    for (String s : selectedValues) {
-      result.put(s, Collections.<String>emptyList());
-    }
-    return result;
   }
 
   @Override

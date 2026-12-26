@@ -35,11 +35,13 @@ import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.JavaModelException;
 import org.eclipse.jdt.launching.IJavaLaunchConfigurationConstants;
+import org.eclipse.jdt.launching.IRuntimeClasspathEntry;
 import org.eclipse.jdt.launching.JavaRuntime;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.testng.eclipse.TestNGPlugin;
 import org.testng.eclipse.TestNGPluginConstants;
 import org.testng.eclipse.launch.ITestNGLaunchConfigurationProvider;
+import org.testng.eclipse.launch.TestFinder;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.LaunchType;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.Protocols;
@@ -374,6 +376,48 @@ public class ConfigurationHelper {
   }
 
   /**
+   * @return the loadable test classes of the project and the projects it requires
+   */
+  private static List<String> findTestClasses(IJavaProject ijp,
+      ILaunchConfiguration configuration) throws CoreException {
+    Set<IType> types = new HashSet<>();
+    new TestFinder().findTestsInContainer(ijp, types, null);
+    for (String name : ijp.getRequiredProjectNames()) {
+      IJavaProject required = JDTUtil.getJavaProject(name);
+      if (required.exists()) { // false if closed or missing
+        new TestFinder().findTestsInContainer(required, types, null);
+      }
+    }
+
+    // TestNG aborts on a class the launch classpath lacks, e.g. a dependency's tests
+    Set<String> classpath = new HashSet<>();
+    for (IRuntimeClasspathEntry entry : JavaRuntime.resolveRuntimeClasspath(
+        JavaRuntime.computeUnresolvedRuntimeClasspath(configuration), configuration)) {
+      classpath.add(entry.getLocation());
+    }
+
+    List<String> result = new ArrayList<>();
+    for (IType type : types) {
+      if (classpath.contains(getOutputDirectory(type))) {
+        result.add(type.getFullyQualifiedName());
+      }
+    }
+    Collections.sort(result);
+    return result;
+  }
+
+  private static String getOutputDirectory(IType type) throws JavaModelException {
+    IPackageFragmentRoot root =
+        (IPackageFragmentRoot) type.getAncestor(IJavaElement.PACKAGE_FRAGMENT_ROOT);
+    IPath output = root.getRawClasspathEntry().getOutputLocation();
+    if (output == null) {
+      output = type.getJavaProject().getOutputLocation();
+    }
+    IResource folder = ResourcesPlugin.getWorkspace().getRoot().findMember(output);
+    return folder == null ? null : folder.getLocation().toOSString();
+  }
+
+  /**
    * @return List<LaunchSuite>
    * @throws CoreException 
    */
@@ -399,7 +443,12 @@ public class ConfigurationHelper {
     if (type == LaunchType.GROUP) {
       groups = getGroups(configuration);
       testClasses = getGroupClasses(configuration);
-      packages= getListAttribute(configuration, TestNGLaunchConfigurationConstants.PACKAGE_TEST_LIST);
+      // No packages: any saved ones are left over from the Package field.
+      // Hand-typed groups record no classes: search them all and let TestNG filter
+      if (groups != null && !groups.isEmpty()
+          && (testClasses == null || testClasses.isEmpty())) {
+        testClasses = findTestClasses(ijp, configuration);
+      }
     }
     else if (type == LaunchType.CLASS) {
       testClasses = getClasses(configuration);
