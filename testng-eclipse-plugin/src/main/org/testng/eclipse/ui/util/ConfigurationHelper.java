@@ -14,6 +14,8 @@ import java.util.Map.Entry;
 
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
@@ -318,6 +320,23 @@ public class ConfigurationHelper {
     return result;
   }
 
+  /**
+   * Maps the configuration to its project, so Eclipse can filter it out when
+   * the project is closed or deleted.
+   */
+  public static void mapProject(ILaunchConfigurationWorkingCopy config, String projectName) {
+    IWorkspace workspace = ResourcesPlugin.getWorkspace();
+    IResource[] resources = null;
+    // getProject() throws on some names the user can type in the dialog
+    if (workspace.validateName(projectName, IResource.PROJECT).isOK()) {
+      IProject project = workspace.getRoot().getProject(projectName);
+      if (project.exists()) {
+        resources = new IResource[] { project };
+      }
+    }
+    config.setMappedResources(resources);
+  }
+
   public static ILaunchConfigurationWorkingCopy createBasicConfiguration(final ILaunchManager launchManager,
                                                                          final IProject project,
                                                                          final String confName) {
@@ -346,6 +365,7 @@ public class ConfigurationHelper {
 
     config.setAttribute(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME,
                         projectName);
+    mapProject(config, projectName);
     config.setAttribute(IJavaLaunchConfigurationConstants.ATTR_MAIN_TYPE_NAME,
                         RemoteTestNG.class.getName());
     config.setAttribute(TestNGLaunchConfigurationConstants.TYPE, LaunchType.CLASS.ordinal());
@@ -728,6 +748,7 @@ public class ConfigurationHelper {
         launchInfo.m_launchType.ordinal());
     configuration.setAttribute(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME,
                                launchInfo.m_projectName);
+    mapProject(configuration, launchInfo.m_projectName);
     configuration.setAttribute(IJavaLaunchConfigurationConstants.ATTR_MAIN_TYPE_NAME,
                                RemoteTestNG.class.getName());
     configuration.setAttribute(TestNGLaunchConfigurationConstants.CLASS_TEST_LIST,
