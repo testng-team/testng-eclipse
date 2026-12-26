@@ -26,6 +26,8 @@ import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.DisposeEvent;
 import org.eclipse.swt.events.DisposeListener;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.MouseAdapter;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.SelectionEvent;
@@ -206,6 +208,15 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
         handleDoubleClick(e);
       }
     });
+
+    m_tree.addKeyListener(new KeyAdapter() {
+      @Override
+      public void keyPressed(KeyEvent e) {
+        if (e.stateMask == SWT.MOD1 && e.keyCode == 'c' && m_tree.getSelectionCount() > 0) {
+          new CopyAction(m_tree.getSelection()[0]).run();
+        }
+      }
+    });
   }
 
   void disposeIcons() {
@@ -260,6 +271,7 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       RunInfo testInfo = BaseTreeItem.getTreeItem(treeItem).getRunInfo();
 
       manager.add(new CopyAction(treeItem));
+      manager.add(new CopyAllAction());
       manager.add(new OpenTestAction(m_testRunnerPart, testInfo));
       manager.add(new Separator());
       manager.add(new QuickRunAction(m_testRunnerPart.getLaunchedProject(), 
@@ -417,6 +429,39 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       fClipboard.setContents(
           new String[]{ treeItem.getText() }, 
           new Transfer[]{ TextTransfer.getInstance() });
+    }
+  }
+
+  /**
+   * Copy the status, class and method of every result in the tree.
+   */
+  private class CopyAllAction extends Action {
+    public CopyAllAction() {
+      setText(ResourceUtil.getString("CopyAllAction.text")); //$NON-NLS-1$
+    }
+
+    @Override
+    public void run() {
+      StringBuilder text = new StringBuilder();
+      appendResults(m_tree.getItems(), text);
+      fClipboard.setContents(
+          new String[]{ text.toString() },
+          new Transfer[]{ TextTransfer.getInstance() });
+    }
+  }
+
+  private void appendResults(TreeItem[] items, StringBuilder text) {
+    for (TreeItem item : items) {
+      ITreeItem node = BaseTreeItem.getTreeItem(item);
+      if (node instanceof TestMethodTreeItem) {
+        RunInfo ri = node.getRunInfo();
+        text.append(ri.getStatusName()).append(' ')
+            .append(ri.getClassName()).append('.').append(ri.getMethodName())
+            .append(ri.getParametersDisplay()).append(ri.getInvocationCountDisplay())
+            .append(System.lineSeparator());
+      } else {
+        appendResults(item.getItems(), text);
+      }
     }
   }
 
