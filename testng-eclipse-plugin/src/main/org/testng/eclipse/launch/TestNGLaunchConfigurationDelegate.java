@@ -167,13 +167,12 @@ public class TestNGLaunchConfigurationDelegate
     // Program & VM args
     VMRunnerConfiguration runConfig = createVMRunner(configuration, launch, jproject, port, mode);
 
-    ExecutionArguments execArgs = new ExecutionArguments(
-        ConfigurationHelper.getJvmArgs(configuration), ""); //$NON-NLS-1$
+    String jvmArgs = ConfigurationHelper.getJvmArgs(configuration,
+        getVMArguments(configuration, mode));
     ArrayList<String> vmArguments= new ArrayList<>();
     // add the add-opens vm args collected in createVMRunner
     vmArguments.addAll(Arrays.asList(runConfig.getVMArguments()));
-    vmArguments.addAll(Arrays.asList(DebugPlugin.parseArguments(getVMArguments(configuration, mode))));
-    vmArguments.addAll(Arrays.asList(execArgs.getVMArgumentsArray()));
+    vmArguments.addAll(Arrays.asList(DebugPlugin.parseArguments(jvmArgs)));
     if (JavaRuntime.isModularProject(jproject)) {
       vmArguments.add("--add-modules=ALL-MODULE-PATH"); //$NON-NLS-1$
     }

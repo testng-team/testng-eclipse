@@ -80,7 +80,7 @@ public class QuickRunAction extends Action {
      */
     ILaunchConfiguration config = m_previousRun.getLaunchConfiguration();
     try {
-      m_runInfo.setJvmArgs(ConfigurationHelper.getJvmArgs(config));
+      m_runInfo.setJvmArgs(ConfigurationHelper.getJvmArgsWithoutPreferences(config));
       m_runInfo.setEnvironmentVariables(config.getAttribute(
           ILaunchManager.ATTR_ENVIRONMENT_VARIABLES, (Map<String, String>) null));
     } catch (CoreException e) {

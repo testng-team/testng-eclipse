@@ -168,15 +168,32 @@ public class ConfigurationHelper {
   }
 
   /**
-   * @return the JVM args from the configuration or, if not found, from the preferences.
+   * @param configurationArgs the configuration's VM args, variables expanded
+   * @return the JVM args to launch with: preferences first, so the configuration wins
    */
-  public static String getJvmArgs(ILaunchConfiguration configuration) throws CoreException {
+  public static String getJvmArgs(ILaunchConfiguration configuration, String configurationArgs)
+      throws CoreException {
+    return buildJvmArgs(configuration, getProjectJvmArgs(), configurationArgs);
+  }
+
+  /**
+   * @return the JVM args to save into a configuration. Excludes the preferences,
+   * which every launch adds again.
+   */
+  public static String getJvmArgsWithoutPreferences(ILaunchConfiguration configuration)
+      throws CoreException {
+    return buildJvmArgs(configuration, "",
+        configuration.getAttribute(IJavaLaunchConfigurationConstants.ATTR_VM_ARGUMENTS, ""));
+  }
+
+  private static String buildJvmArgs(ILaunchConfiguration configuration, String preferenceArgs,
+      String configurationArgs) throws CoreException {
     StringBuilder jvmArgs = new StringBuilder();
     jvmArgs.append(TestNGLaunchConfigurationConstants.VM_ENABLEASSERTION_OPTION);
 
-    // JVM args from the previous configuration take precedence over the preference
-    jvmArgs.append(" ").append(configuration.getAttribute(IJavaLaunchConfigurationConstants.ATTR_VM_ARGUMENTS,
-		    getProjectJvmArgs()));
+    // the JVM takes the last occurrence, so the configuration goes after the preferences
+    jvmArgs.append(" ").append(preferenceArgs);
+    jvmArgs.append(" ").append(configurationArgs);
 
     for (ITestNGLaunchConfigurationProvider lcp : TestNGPlugin.getLaunchConfigurationProviders()) {
       String args = lcp.getVmArguments(configuration);
