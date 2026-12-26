@@ -1,6 +1,29 @@
 Change Log
 ====
 
+## 7.13.0
+
+Supported Metrics:
+
+| Plugin | Dependency |
+| ------------- | ------------- |
+| TestNG for Eclipse | Eclipse 2023-09 (4.29) or above |
+| TestNG M2E Integration (Optional) | M2E 2.4.0 or above |
+| Java (Eclipse) | 17.0 or above |
+| Java (launched tests) | 11.0 or above |
+
+* update testng-p2 to 7.13.0, testng-remote to 1.8.1
+* add assertj-core and byte-buddy to the TestNG classpath container, accept jcommander 2.x
+* fix the string protocol port option
+* **Behavior change** (#45): global JVM args now apply even when a run configuration has its own. Remove outdated ones, such as `-XX:MaxPermSize`, under Preferences > TestNG > Run/Debug
+* #114, #85: save hand-typed groups, and keep them separate between run configurations
+* #590: show a clear error when tests are launched on Java below 11
+* #510: let Eclipse filter out run configurations of closed projects. Older configurations need one relaunch or Apply
+* #330: use skipped surefire/failsafe settings only when there are no others
+* #200: hide injected parameters in the results view
+* #471: add Copy All and Ctrl/Cmd+C to the results view
+* #520: stop logging the code mining cancellation
+
 ## 7.11.0
 
 Supported Metrics: **BREAKING SINCE 7.11.0**
