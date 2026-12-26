@@ -2,9 +2,7 @@ package org.testng.eclipse.launch;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.jdt.core.IJavaProject;
@@ -25,7 +23,6 @@ import org.testng.eclipse.util.StringUtils;
  */
 abstract public class MultiSelector extends TestngTestSelector {
 
-  private Map<String, List<String>> m_valueMap = new HashMap<>();
   private ILaunchConfiguration m_configuration;
 
   protected MultiSelector(TestNGMainTab callback, Composite comp, LaunchType type,
@@ -33,10 +30,6 @@ abstract public class MultiSelector extends TestngTestSelector {
     super();
     init(callback, createButtonHandler(titleId), comp, type, labelKey);
     //setTextEditable(false);
-  }
-
-  public Map<String, List<String>> getValueMap() {
-    return m_valueMap;
   }
 
   protected ButtonHandler createButtonHandler(final String titleId) {
@@ -58,8 +51,6 @@ abstract public class MultiSelector extends TestngTestSelector {
 
   protected abstract Collection<String> getValues(ILaunchConfiguration configuration);
 
-  protected abstract Map<String, List<String>> onSelect(String[] selectedValues);
-
   /**
   * Invoked when the Search button for a multiselect dialog is pressed.
   * @param titleId the id for the title of the dialog.
@@ -79,7 +70,6 @@ abstract public class MultiSelector extends TestngTestSelector {
       }
       if(SelectionStatusDialog.CANCEL != cbt.open()) {
         String[] selectedValues = cbt.getSelectedElements();
-        m_valueMap = onSelect(selectedValues);
         setText(StringUtils.listToString(Arrays.asList(selectedValues)));
   
       }

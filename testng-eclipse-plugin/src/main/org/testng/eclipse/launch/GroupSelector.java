@@ -4,8 +4,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -96,19 +98,25 @@ public class GroupSelector extends MultiSelector {
     m_groupMap.clear();
     List<String> groupClassNames = ConfigurationHelper.getGroupClasses(configuration);
     groupNames = ConfigurationHelper.getGroups(configuration);
-    if(null != groupNames) {
+    if(null != groupNames && null != groupClassNames && !groupClassNames.isEmpty()) {
       for(String groupName : groupNames) {
         m_groupMap.put(groupName, groupClassNames);
       }
-      getValueMap().putAll(m_groupMap);
     }
   }
 
-  @Override
-  public Map<String, List<String>> onSelect(String[] selectedValues) {
-    Map<String, List<String>> result = new HashMap<>();
-    for(String value : selectedValues) {
-      result.put(value, m_groupMap.get(value));
+  /**
+   * The groups in the text field, each with its classes. All class lists are
+   * empty if any group is unknown, so that the launch searches every test class.
+   */
+  Map<String, List<String>> getGroupMap() {
+    Map<String, List<String>> result = new LinkedHashMap<>();
+    for(String value : StringUtils.stringToList(getText())) {
+      String groupName = value.trim();
+      result.put(groupName, m_groupMap.get(groupName));
+    }
+    if(result.containsValue(null)) {
+      result.replaceAll((groupName, classes) -> Collections.<String>emptyList());
     }
 
     return result;

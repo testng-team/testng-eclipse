@@ -38,6 +38,7 @@ import org.eclipse.jface.preference.IPreferenceStore;
 import org.testng.eclipse.TestNGPlugin;
 import org.testng.eclipse.TestNGPluginConstants;
 import org.testng.eclipse.launch.ITestNGLaunchConfigurationProvider;
+import org.testng.eclipse.launch.TestFinder;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.LaunchType;
 import org.testng.eclipse.launch.TestNGLaunchConfigurationConstants.Protocols;
@@ -354,6 +355,24 @@ public class ConfigurationHelper {
   }
 
   /**
+   * @return the test classes of the project and the projects it requires
+   */
+  private static List<String> findTestClasses(IJavaProject ijp) throws CoreException {
+    Set<IType> types = new HashSet<>();
+    new TestFinder().findTestsInContainer(ijp, types, null);
+    for (String name : ijp.getRequiredProjectNames()) {
+      new TestFinder().findTestsInContainer(JDTUtil.getJavaProject(name), types, null);
+    }
+
+    List<String> result = new ArrayList<>();
+    for (IType type : types) {
+      result.add(type.getFullyQualifiedName());
+    }
+    Collections.sort(result);
+    return result;
+  }
+
+  /**
    * @return List<LaunchSuite>
    * @throws CoreException 
    */
@@ -380,6 +399,12 @@ public class ConfigurationHelper {
       groups = getGroups(configuration);
       testClasses = getGroupClasses(configuration);
       packages= getListAttribute(configuration, TestNGLaunchConfigurationConstants.PACKAGE_TEST_LIST);
+      // Hand-typed groups record no classes: search them all and let TestNG filter
+      if (groups != null && !groups.isEmpty()
+          && (testClasses == null || testClasses.isEmpty())
+          && (packages == null || packages.isEmpty())) {
+        testClasses = findTestClasses(ijp);
+      }
     }
     else if (type == LaunchType.CLASS) {
       testClasses = getClasses(configuration);
