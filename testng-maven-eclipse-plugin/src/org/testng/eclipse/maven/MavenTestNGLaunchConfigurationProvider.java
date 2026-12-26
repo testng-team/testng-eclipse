@@ -33,6 +33,10 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
 
   public static final Pattern PATTERN = Pattern.compile("\\$\\{([^}]+)\\}");
 
+  private interface Resolver {
+    String resolve(String text) throws CoreException;
+  }
+
   @Override
   public String getArguments(ILaunchConfiguration launchConf) throws CoreException {
     IProject project = LaunchConfigurationHelper.getProject(launchConf);
@@ -45,7 +49,8 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
       MavenProject mvnProject = prjFecade.getMavenProject(new NullProgressMonitor());
       List<Profile> activeProfiles = mvnProject.getActiveProfiles();
       Model model = mvnProject.getModel();
-      Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles);
+      Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles,
+          text -> resolve(text, mvnProject, activeProfiles, prjFecade));
       if (confDom != null) {
         Xpp3Dom propsDom = confDom.getChild("properties");
         if (propsDom != null) {
@@ -99,7 +104,8 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
     MavenProject mvnProject = prjFecade.getMavenProject(new NullProgressMonitor());
     List<Profile> activeProfiles = mvnProject.getActiveProfiles();
     Model model = MavenPlugin.getMavenModelManager().readMavenModel(prjFecade.getPom());
-    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles);
+    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles,
+        text -> resolve(text, mvnProject, activeProfiles, prjFecade));
     if (confDom != null) {
       Xpp3Dom envDom = confDom.getChild("environmentVariables");
       if (envDom != null) {
@@ -129,7 +135,8 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
     MavenProject mvnProject = prjFecade.getMavenProject(new NullProgressMonitor());
     List<Profile> activeProfiles = mvnProject.getActiveProfiles();
     Model model = MavenPlugin.getMavenModelManager().readMavenModel(prjFecade.getPom());
-    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles);
+    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles,
+        text -> resolve(text, mvnProject, activeProfiles, prjFecade));
     if (confDom != null) {
       Xpp3Dom cpsDom = confDom.getChild("additionalClasspathElements");
       if (cpsDom != null) {
@@ -157,7 +164,8 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
     MavenProject mvnProject = prjFecade.getMavenProject(new NullProgressMonitor());
     List<Profile> activeProfiles = mvnProject.getActiveProfiles();
     Model model = mvnProject.getModel();
-    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles);
+    Xpp3Dom confDom = findPluginConfiguration(model, activeProfiles,
+        text -> resolve(text, mvnProject, activeProfiles, prjFecade));
     if (confDom != null) {
       StringBuilder sb = new StringBuilder();
       if (PreferenceUtils.getBoolean(project, Activator.PREF_ARGLINE)) {
@@ -204,8 +212,17 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
    *          the Maven POM model
    * @return {@code null} if not found
    */
+  private Xpp3Dom findPluginConfiguration(Model model, List<Profile> activeProfiles, Resolver resolver)
+      throws CoreException {
+    Xpp3Dom pluginConf = searchModel(model, activeProfiles, resolver);
+    // skipTests often just speeds up CLI builds, so a skipped configuration beats none
+    return pluginConf != null ? pluginConf : searchModel(model, activeProfiles, null);
+  }
+
+  /** @param resolver {@code null} to accept skipped configurations */
   @SuppressWarnings("restriction")
-  private Xpp3Dom findPluginConfiguration(Model model, List<Profile> activeProfiles) {
+  private Xpp3Dom searchModel(Model model, List<Profile> activeProfiles, Resolver resolver)
+      throws CoreException {
     Xpp3Dom pluginConf = null;
 
     // found from selected profiles first, if anyone matched, use and return it.
@@ -215,7 +232,7 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
         if (profiles != null) {
           for (Profile profile : profiles) {
             if (pd.getId().equals(profile.getId())) {
-              pluginConf = findPluginConfiguration(profile.getBuild());
+              pluginConf = findPluginConfiguration(profile.getBuild(), resolver);
               if (pluginConf != null) {
                 return pluginConf;
               }
@@ -226,46 +243,47 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
     }
 
     // otherwise, found from project build base
-    pluginConf = findPluginConfiguration(model.getBuild());
+    pluginConf = findPluginConfiguration(model.getBuild(), resolver);
 
     return pluginConf;
   }
 
-  private Xpp3Dom findPluginConfiguration(BuildBase build) {
+  private Xpp3Dom findPluginConfiguration(BuildBase build, Resolver resolver) throws CoreException {
     if (build == null) {
       return null;
     }
 
     // first, find from project plugins
     List<Plugin> plugins = build.getPlugins();
-    Xpp3Dom pluginConf = findPluginConfiguration(plugins);
+    Xpp3Dom pluginConf = findPluginConfiguration(plugins, resolver);
 
     // otherwise, find from project pluginManagement
     if (pluginConf == null) {
       PluginManagement pluginMgnt = build.getPluginManagement();
       if (pluginMgnt != null) {
         plugins = pluginMgnt.getPlugins();
-        pluginConf = findPluginConfiguration(plugins);
+        pluginConf = findPluginConfiguration(plugins, resolver);
       }
     }
 
     return pluginConf;
   }
 
-  private Xpp3Dom findPluginConfiguration(List<Plugin> plugins) {
+  private Xpp3Dom findPluginConfiguration(List<Plugin> plugins, Resolver resolver) throws CoreException {
     if (plugins != null) {
       for (Plugin plugin : plugins) {
         if ("maven-surefire-plugin".equals(plugin.getArtifactId())
             || "maven-failsafe-plugin".equals(plugin.getArtifactId())) {
           Object mvnPlugConf = plugin.getConfiguration();
-          if (isTargetConfiguration(mvnPlugConf)) {
+          if (isTargetConfiguration(mvnPlugConf) && !isSkipped(plugin, mvnPlugConf, null, resolver)) {
             return (Xpp3Dom) mvnPlugConf;
           } else {
             List<PluginExecution> pexecs = plugin.getExecutions();
             if (pexecs != null) {
               for (PluginExecution pexec : pexecs) {
                 mvnPlugConf = pexec.getConfiguration();
-                if (isTargetConfiguration(mvnPlugConf)) {
+                if (isTargetConfiguration(mvnPlugConf)
+                    && !isSkipped(plugin, mvnPlugConf, plugin.getConfiguration(), resolver)) {
                   return (Xpp3Dom) mvnPlugConf;
                 }
               }
@@ -312,6 +330,26 @@ public class MavenTestNGLaunchConfigurationProvider implements ITestNGLaunchConf
       }
     }
 
+    return false;
+  }
+
+  private boolean isSkipped(Plugin plugin, Object configuration, Object inherited, Resolver resolver)
+      throws CoreException {
+    if (resolver == null) {
+      return false;
+    }
+    boolean failsafe = "maven-failsafe-plugin".equals(plugin.getArtifactId());
+    String[] names = failsafe ? new String[] { "skip", "skipTests", "skipITs" } : new String[] { "skip", "skipTests" };
+    for (String name : names) {
+      Xpp3Dom d = ((Xpp3Dom) configuration).getChild(name);
+      // the raw POM model does not merge plugin configuration into executions
+      if (d == null && inherited instanceof Xpp3Dom) {
+        d = ((Xpp3Dom) inherited).getChild(name);
+      }
+      if (d != null && Boolean.parseBoolean(resolver.resolve(d.getValue()))) {
+        return true;
+      }
+    }
     return false;
   }
 
