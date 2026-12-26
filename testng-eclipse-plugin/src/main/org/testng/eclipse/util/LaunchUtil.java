@@ -651,6 +651,8 @@ public class LaunchUtil {
       }
       configWC= ConfigurationHelper.createBasicConfiguration(launchManager, project, confName);
     }
+    // also migrates configurations saved without a mapping
+    ConfigurationHelper.mapProject(configWC, project.getName());
 
     return configWC;
   }
