@@ -25,6 +25,8 @@ import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.DisposeEvent;
 import org.eclipse.swt.events.DisposeListener;
+import org.eclipse.swt.events.DisposeEvent;
+import org.eclipse.swt.events.DisposeListener;
 import org.eclipse.swt.events.KeyAdapter;
 import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.MouseAdapter;
@@ -209,6 +211,13 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       }
     });
 
+    m_tree.addDisposeListener(new DisposeListener() {
+      @Override
+      public void widgetDisposed(DisposeEvent e) {
+        fClipboard.dispose();
+      }
+    });
+
     m_tree.addKeyListener(new KeyAdapter() {
       @Override
       public void keyPressed(KeyEvent e) {
@@ -360,8 +369,13 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
     // replace the previous run's results, even with none
     reset();
     m_runInfos.clear();
+    // keep all results first: showing one throws on an invalid search regex
+    m_runInfos.addAll(results);
+    if (results.isEmpty()) {
+      m_failureTraceComponent.clear();
+    }
     for (RunInfo ri : results) {
-      updateTestResult(ri, false /* don't expand, we'll do that at the end */);
+      showTestResult(ri, false /* don't expand, we'll do that at the end */);
     }
     postExpandAll();
   }

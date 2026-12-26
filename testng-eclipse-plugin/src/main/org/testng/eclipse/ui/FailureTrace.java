@@ -108,7 +108,7 @@ class FailureTrace implements IMenuListener {
     parent.addDisposeListener(new DisposeListener() {
       public void widgetDisposed(DisposeEvent e) {
          disposeIcons();
-         if(null != fClipboard && fClipboard.isDisposed()) {
+         if(null != fClipboard && !fClipboard.isDisposed()) {
            fClipboard.dispose();
          }
       }
