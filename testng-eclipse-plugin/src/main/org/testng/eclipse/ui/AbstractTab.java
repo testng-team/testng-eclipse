@@ -171,7 +171,15 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
 
     m_parentComposite = result;
 
-    fClipboard= new Clipboard(parent.getDisplay());
+    // views share this tab, so each tree disposes its own clipboard, not the field
+    final Clipboard clipboard = new Clipboard(parent.getDisplay());
+    fClipboard = clipboard;
+    m_tree.addDisposeListener(new DisposeListener() {
+      @Override
+      public void widgetDisposed(DisposeEvent e) {
+        clipboard.dispose();
+      }
+    });
 
     return result;
   }
@@ -206,13 +214,6 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
       @Override
       public void mouseDoubleClick(MouseEvent e) {
         handleDoubleClick(e);
-      }
-    });
-
-    m_tree.addDisposeListener(new DisposeListener() {
-      @Override
-      public void widgetDisposed(DisposeEvent e) {
-        fClipboard.dispose();
       }
     });
 
@@ -370,7 +371,7 @@ abstract public class AbstractTab extends TestRunTab implements IMenuListener {
     // keep all results first: showing one throws on an invalid search regex
     m_runInfos.addAll(results);
     if (results.isEmpty()) {
-      m_failureTraceComponent.clear();
+      m_failureTraceComponent.showFailure(null);
     }
     for (RunInfo ri : results) {
       showTestResult(ri, false /* don't expand, we'll do that at the end */);
