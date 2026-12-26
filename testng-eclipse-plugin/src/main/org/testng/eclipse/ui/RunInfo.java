@@ -2,11 +2,8 @@ package org.testng.eclipse.ui;
 
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.testng.ITestResult;
@@ -22,10 +19,6 @@ public class RunInfo {
   public static final int RESULT_TYPE = 3;
   private static final Pattern NEWLINES= Pattern.compile("\n");
   private static final Pattern CARRAGERETURN= Pattern.compile("\r");
-  // Types TestNG injects into @Test methods
-  private static final Set<String> INJECTED_TYPES= new HashSet<>(Arrays.asList(
-      "org.testng.ITestContext", "org.testng.ITestResult",
-      "org.testng.xml.XmlTest", "java.lang.reflect.Method"));
   
   private String m_id;
   private String m_idWithDesc;
@@ -258,7 +251,7 @@ public class RunInfo {
     List<String> params= new ArrayList<>();
     List<String> types= new ArrayList<>();
     for(int i= 0; i < m_parameters.length; i++) {
-      if(!INJECTED_TYPES.contains(m_parameterTypes[i])) {
+      if(!isInjected(m_parameters[i], m_parameterTypes[i])) {
         params.add(m_parameters[i]);
         types.add(m_parameterTypes[i]);
       }
@@ -266,6 +259,24 @@ public class RunInfo {
     if(params.isEmpty()) return "";
 
     return toString(params.toArray(new String[0]), types.toArray(new String[0]));
+  }
+
+  // When in doubt, show: a data provider can supply these types with @NoInjection.
+  // XmlTest stays, as an injected one looks like a supplied one.
+  private boolean isInjected(String value, String type) {
+    switch(type) {
+    case "org.testng.ITestContext":
+      return true;
+    case "org.testng.ITestResult":
+      // data-driven tests get null
+      return "null".equals(value);
+    case "java.lang.reflect.Method":
+      // the current test, possibly declared in a superclass
+      int name= value.indexOf("." + m_methodName + "(");
+      return name >= 0 && value.indexOf(type, name) >= 0;
+    default:
+      return false;
+    }
   }
 
   /**
